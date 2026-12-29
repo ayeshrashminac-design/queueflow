@@ -30,9 +30,9 @@ The local fixture includes a hospital administrator, three staff assignments, a 
 3. In Authentication → Users, create each initial staff or administrator account with a unique temporary password and a confirmed email or send a dashboard invitation. Use the actual UUIDs in the provisioning examples in [the deployment guide](docs/deployment.md).
 4. Copy `.env.example` to `.env.local`. Set `VITE_SUPABASE_URL` to the project URL and `VITE_SUPABASE_PUBLISHABLE_KEY` to its publishable key. Restart Vite after editing the file.
 5. Sign in at `/sign-in`, scan or open a service QR link in a separate browser and issue a test ticket. Follow [the rehearsal steps](docs/expo.md) before presenting.
-6. Push the project to a GitHub repository, connect it to Cloudflare Pages, set the build command to `npm run build` and output directory to `dist`. Set the same public environment values and Node 24 in Pages. Add the Pages URL and password recovery redirect to Supabase Authentication. See [cloud deployment and free-plan details](docs/deployment.md).
+6. Push the project to a GitHub repository and import it into Vercel. The committed `vercel.json` sets the Vite framework, SPA rewrites, and security headers. Set the same public environment values in the Vercel project and use Node 24. Add the Vercel URL and password recovery redirect to Supabase Authentication. See [cloud deployment and free-plan details](docs/deployment.md).
 
-A production build served from an HTTPS Pages subdomain can be installed from compatible Android and desktop browsers, or through Safari’s Add to Home Screen on iOS. The app shell remains available offline after its first visit. Live actions require a connection.
+A production build served from an HTTPS Vercel domain can be installed from compatible Android and desktop browsers, or through Safari’s Add to Home Screen on iOS. The app shell remains available offline after its first visit. Live actions require a connection.
 
 ## Verification
 
@@ -54,5 +54,5 @@ The test suite uses Node’s test runner for deterministic simulation, Vitest an
 - [Deployment and initial account provisioning](docs/deployment.md)
 - [Expo demonstration](docs/expo.md)
 
-Usability evaluation starts pending and uses only submitted participant results. Research records and alerts use browser storage. Optional foreground sound follows the user’s device settings and interaction. Supabase and Pages hosting require account configuration.
+Usability evaluation starts pending and uses only submitted participant results. Research records and alerts use browser storage. Optional foreground sound follows the user’s device settings and interaction. Supabase and Vercel hosting require account configuration.
 
