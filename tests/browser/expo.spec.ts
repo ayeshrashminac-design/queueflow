@@ -10,8 +10,6 @@ test('the customer, counter, and public display follow a shared demo queue', asy
   await display.goto('/display/hospital/opd-registration')
   await expect(display.getByText('A-049', { exact: true })).toBeVisible()
   await page.goto('/join/hospital/opd-registration')
-  await page.getByLabel('NIC number').fill('200012345678')
-  await page.getByLabel('Mobile number').fill('0771234567')
   await page.getByLabel('NIC number').fill('200012345679')
   await page.getByLabel('Mobile number').fill('0771234568')
   await page.getByRole('button', { name: 'Get My Token' }).click()
