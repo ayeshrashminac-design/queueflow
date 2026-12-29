@@ -172,18 +172,22 @@ function Join({ service, onIssued }: { service: Service; onIssued: (token: { id:
   const online = useLive(state => state.online)
   const action = useOperation('customer')
   const [captcha, setCaptcha] = useState('')
+  const [nic, setNic] = useState('')
+  const [mobile, setMobile] = useState('')
   const [revision, setRevision] = useState(0)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const request = useRef(crypto.randomUUID())
   const locked = useRef(false)
   const navigate = useNavigate()
+  const nicValid = /^([0-9]{12}|[0-9]{9}[VvXx])$/.test(nic.replace(/[\s-]/g, ''))
+  const mobileValid = /^(\+94|94|0)7[0-9]{8}$/.test(mobile.replace(/[\s-]/g, ''))
   async function issue() {
-    if (locked.current || !online || !service.accepting) return
+    if (locked.current || !online || !service.accepting || !nicValid || !mobileValid) return
     locked.current = true; setBusy(true); setError('')
     try {
       await ensureCustomer(captcha || undefined)
-      const result = await action.mutateAsync({ service: service.id, action: 'issue_digital', request: request.current })
+      const result = await action.mutateAsync({ service: service.id, action: 'issue_digital', request: request.current, data: { nic, mobile } })
       if (result.token) { onIssued(result.token); navigate('/ticket/' + result.token.id) }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'QueueFlow could not complete this request.')
@@ -198,9 +202,16 @@ function Join({ service, onIssued }: { service: Service; onIssued: (token: { id:
       <p className="muted">{t('This estimate may change as the queue moves.')}</p>
       <p className="feedback info"><CircleHelp size={18} />{t('Please arrive when called. If you miss your turn, speak to counter staff to rejoin.')}</p>
       {!service.accepting && <p className="feedback warning">{t('This service is not issuing new tokens.')}</p>}
+      <label>{t('NIC number')}<input value={nic} onChange={event => setNic(event.target.value)}
+        placeholder="200012345678" autoComplete="off" maxLength={15} inputMode="text" />
+        {nic && !nicValid && <small role="alert">{t('Enter a valid NIC number')}</small>}</label>
+      <label>{t('Mobile number')}<input value={mobile} onChange={event => setMobile(event.target.value)}
+        placeholder="07X XXX XXXX" autoComplete="tel" maxLength={15} inputMode="tel" />
+        {mobile && !mobileValid && <small role="alert">{t('Enter a valid mobile number')}</small>}</label>
+      <p className="muted">{t('One token per NIC and mobile number. Your NIC is stored only as a secure hash.')}</p>
       {!demoMode && <Captcha onToken={setCaptcha} revision={revision} />}
       {error && <Failure message={error} />}
-      <Button disabled={busy || !online || !service.accepting || (!demoMode && needsCaptcha && !captcha)} onClick={() => void issue()}><Ticket size={18} />{t(busy ? 'Loading…' : 'Get My Token')}</Button>
+      <Button disabled={busy || !online || !service.accepting || !nicValid || !mobileValid || (!demoMode && needsCaptcha && !captcha)} onClick={() => void issue()}><Ticket size={18} />{t(busy ? 'Loading…' : 'Get My Token')}</Button>
     </Panel></div>
 }
 function Track({ token, service, updated, failed, ticket }: { token: CustomerToken; service: Service; updated: number; failed: boolean; ticket: boolean }) {

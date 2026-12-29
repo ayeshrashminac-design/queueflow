@@ -1,4 +1,8 @@
 export const additionalSinhala: Record<string, string> = {
+  'NIC number':'ජාතික හැඳුනුම්පත් අංකය', 'Mobile number':'ජංගම දුරකථන අංකය',
+  'Enter a valid NIC number':'නිවැරදි හැඳුනුම්පත් අංකයක් ඇතුළත් කරන්න',
+  'Enter a valid mobile number':'නිවැරදි ජංගම දුරකථන අංකයක් ඇතුළත් කරන්න',
+  'One token per NIC and mobile number. Your NIC is stored only as a secure hash.':'එක් හැඳුනුම්පතකට සහ එක් ජංගම අංකයකට එක් ටෝකනයක් පමණි. ඔබේ හැඳුනුම්පත් අංකය සුරකිනුයේ ආරක්ෂිත hash එකක් ලෙස පමණි.',
   'A QueueFlow update is available.':'QueueFlow සඳහා නව යාවත්කාලීනයක් ඇත.',
   'A returned customer can rejoin once behind up to two waiting customers.':'ආපසු පැමිණි පාරිභෝගිකයෙකුට රැඳී සිටින පුද්ගලයන් දෙදෙනෙකු දක්වා පිටුපසින් එක් වරක් නැවත එක් විය හැක.',
   'Active counter':'සක්‍රිය කවුන්ටරය', 'Actual wait':'සැබෑ රැඳී සිටීම',

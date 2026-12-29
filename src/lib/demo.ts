@@ -2,7 +2,7 @@ import { PGliteWorker } from '@electric-sql/pglite/worker'
 import type { Audience, Endpoints } from './types'
 
 const db = PGliteWorker.create(new Worker(new URL('./demo.worker.ts', import.meta.url), { type: 'module' }), {
-  dataDir: 'idb://queueflow-demo-v1',
+  dataDir: 'idb://queueflow-demo-v2',
 })
 const channel = new BroadcastChannel('queueflow-demo-changes')
 const staffId = '90000000-0000-4000-8000-000000000001'

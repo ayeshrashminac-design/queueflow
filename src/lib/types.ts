@@ -50,6 +50,7 @@ export interface Token {
   rejoined_at: string | null
   rejoin_count: number
   calls?: Call[]
+  mobile_masked?: string | null
 }
 
 export interface CustomerToken extends Token {

@@ -24,9 +24,15 @@ function run<T>(role: 'anon' | 'authenticated', userId: string | null, anonymous
     return res.rows[0]?.result
   })
 }
-function op(who: string, action: string, token: string | null = null, service = hospital, request = randomUUID()) {
+const identities: Record<string, { nic: string; mobile: string }> = {
+  [a]: { nic: '200012345678', mobile: '0771234567' },
+  [b]: { nic: '200012345679', mobile: '0771234568' },
+  [guest]: { nic: '200012345680', mobile: '0771234569' },
+}
+function op(who: string, action: string, token: string | null = null, service = hospital, request = randomUUID(),
+  data: Record<string, unknown> = action === 'issue_digital' ? identities[who] ?? {} : {}) {
   return run<Operation>('authenticated', who, customers.has(who),
-    'select public.queue_operate($1,$2,$3,$4) result', [service,action,request,token])
+    'select public.queue_operate($1,$2,$3,$4,$5) result', [service,action,request,token,JSON.stringify(data)])
 }
 function getStaff(service = hospital) {
   return run<StaffState>('authenticated', staff, false, 'select public.queue_staff($1) result', [service])
@@ -57,6 +63,11 @@ describe.sequential('secured PostgreSQL queue engine', () => {
     expect(initial.estimate?.reason).toBe('history')
     expect(await op(a, 'issue_digital', null, hospital, request)).toEqual(initial)
     expect((await op(a, 'issue_digital')).token?.id).toBe(own)
+    expect(initial.token?.mobile_masked).toBe('+94 7* *** **67')
+    await expect(op(guest, 'issue_digital', null, hospital, randomUUID(),
+      { nic: identities[a].nic, mobile: '0779999999' })).rejects.toThrow(/already exists/)
+    await expect(op(guest, 'issue_digital', null, hospital, randomUUID(),
+      { nic: '123', mobile: '0779999999' })).rejects.toThrow(/valid NIC/)
     const issued = await Promise.all([op(staff,'issue_walkin'), op(b,'issue_digital')])
     walkIn = issued[0].token!.id
     second = issued[1].token!.id

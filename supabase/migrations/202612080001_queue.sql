@@ -48,11 +48,16 @@ create table public.tokens (
   issued_at timestamptz not null, first_call_at timestamptz, called_at timestamptz,
   grace_until timestamptz, started_at timestamptz, completed_at timestamptz,
   rejoined_at timestamptz, rejoin_count int not null default 0 check (rejoin_count in (0,1)),
+  nic_hash text, mobile_hash text, mobile_masked text,
   unique(service_id,day,number), unique(service_id,day,label)
 );
 create unique index tokens_one_active on public.tokens(service_id) where status in ('called','in_service');
 create unique index tokens_one_per_customer on public.tokens(service_id,customer_id)
   where customer_id is not null and status in ('waiting','called','in_service');
+create unique index tokens_one_per_nic on public.tokens(service_id,nic_hash)
+  where nic_hash is not null and status in ('waiting','called','in_service');
+create unique index tokens_one_per_mobile on public.tokens(service_id,mobile_hash)
+  where mobile_hash is not null and status in ('waiting','called','in_service');
 create index tokens_waiting_order on public.tokens(service_id,order_key) where status='waiting';
 create index tokens_recent_completed on public.tokens(service_id,completed_at desc) where status='completed';
 create index tokens_customer_history on public.tokens(customer_id,issued_at desc);
@@ -125,7 +130,7 @@ $$;
 
 create function public.q_object(t public.tokens) returns jsonb
 language sql stable set search_path = '' as $$
-  select to_jsonb(t)-'customer_id'-'order_key'
+  select to_jsonb(t)-'customer_id'-'order_key'-'nic_hash'-'mobile_hash'
 $$;
 
 create function public.q_average(service uuid) returns numeric
@@ -200,7 +205,12 @@ declare
   svc public.services%rowtype;
   tok public.tokens%rowtype;
   prior public.queue_requests%rowtype;
-  payload jsonb := jsonb_build_array(p_action,p_token,p_data);
+  payload jsonb;
+  nic_value text;
+  mobile_value text;
+  nic_digest text;
+  mobile_digest text;
+  mobile_display text;
   result jsonb;
   prev text;
   after_status text;
@@ -216,8 +226,31 @@ begin
     raise exception 'Invalid request';
   end if;
   if (p_token is not null) <> (p_action in ('start','complete','miss','rejoin','cancel_customer','cancel_walkin'))
-    or (p_action not in ('configure','assign_staff') and p_data<>'{}'::jsonb) then
+    or (p_action not in ('configure','assign_staff','issue_digital') and p_data<>'{}'::jsonb) then
     raise exception 'Invalid request';
+  end if;
+  if p_action='issue_digital' then
+    nic_value := upper(regexp_replace(coalesce(p_data->>'nic',''),'[\s-]','','g'));
+    mobile_value := regexp_replace(coalesce(p_data->>'mobile',''),'[\s-]','','g');
+    if nic_value !~ '^([0-9]{12}|[0-9]{9}[VX])$' then
+      raise exception 'Enter a valid NIC number';
+    end if;
+    if mobile_value ~ '^\+94(7[0-9]{8})$' then
+      mobile_value := '+94' || substring(mobile_value from 4);
+    elsif mobile_value ~ '^94(7[0-9]{8})$' then
+      mobile_value := '+94' || substring(mobile_value from 3);
+    elsif mobile_value ~ '^0(7[0-9]{8})$' then
+      mobile_value := '+94' || substring(mobile_value from 2);
+    else
+      raise exception 'Enter a valid mobile number';
+    end if;
+    nic_digest := encode(sha256(convert_to('queueflow-nic:' || nic_value,'UTF8')),'hex');
+    mobile_digest := encode(sha256(convert_to('queueflow-mobile:' || mobile_value,'UTF8')),'hex');
+    mobile_display := '+94 7* *** **' || right(mobile_value,2);
+    payload := jsonb_build_array(p_action,p_token,
+      jsonb_build_object('nic_hash',nic_digest,'mobile_hash',mobile_digest));
+  else
+    payload := jsonb_build_array(p_action,p_token,p_data);
   end if;
 
   select * into svc from public.services where id=p_service for update;
@@ -272,16 +305,27 @@ begin
           return result;
         end if;
       end if;
+      if p_action='issue_digital' and exists (
+        select 1 from public.tokens where service_id=p_service
+          and status in ('waiting','called','in_service')
+          and (nic_hash=nic_digest or mobile_hash=mobile_digest)
+      ) then
+        raise exception 'A token already exists for this NIC or mobile number';
+      end if;
       if svc.availability<>'open' or not svc.issuing then raise exception 'Token issuance is stopped'; end if;
       insert into public.service_days(service_id,day,last_number) values(p_service,business_day,1)
       on conflict(service_id,day) do update set last_number=public.service_days.last_number+1
       returning last_number into seq;
       select coalesce(max(order_key),0)+1 into position_key from public.tokens
         where service_id=p_service and status='waiting';
-      insert into public.tokens(service_id,day,number,label,customer_id,source,order_key,issued_at)
+      insert into public.tokens(service_id,day,number,label,customer_id,source,order_key,issued_at,
+        nic_hash,mobile_hash,mobile_masked)
       values(p_service,business_day,seq,svc.prefix||'-'||lpad(seq::text,greatest(3,length(seq::text)),'0'),
         case when p_action='issue_digital' then actor_id end,
-        case when p_action='issue_digital' then 'digital' else 'walk-in' end,position_key,stamp)
+        case when p_action='issue_digital' then 'digital' else 'walk-in' end,position_key,stamp,
+        case when p_action='issue_digital' then nic_digest end,
+        case when p_action='issue_digital' then mobile_digest end,
+        case when p_action='issue_digital' then mobile_display end)
       returning * into tok;
     when 'call_next' then
       if svc.availability not in ('open','draining') or active_exists then raise exception 'Counter cannot call next'; end if;
