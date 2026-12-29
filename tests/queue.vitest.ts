@@ -68,6 +68,15 @@ describe.sequential('secured PostgreSQL queue engine', () => {
       { nic: identities[a].nic, mobile: '0779999999' })).rejects.toThrow(/already exists/)
     await expect(op(guest, 'issue_digital', null, hospital, randomUUID(),
       { nic: '123', mobile: '0779999999' })).rejects.toThrow(/valid NIC/)
+    // Old-format NIC (9 digits + V/X) works, and is the same person as the
+    // equivalent 12-digit NIC, so the second form cannot take another token.
+    const oldNic = await op(guest, 'issue_digital', null, bank, randomUUID(),
+      { nic: '741922757V', mobile: '0779999999' })
+    expect(oldNic.token?.label).toBeTruthy()
+    await expect(op(b, 'issue_digital', null, bank, randomUUID(),
+      { nic: '197419202757', mobile: '0778888888' })).rejects.toThrow(/already exists/)
+    await expect(op(b, 'issue_digital', null, bank, randomUUID(),
+      { nic: '741922757X', mobile: '0778888888' })).rejects.toThrow(/already exists/)
     const issued = await Promise.all([op(staff,'issue_walkin'), op(b,'issue_digital')])
     walkIn = issued[0].token!.id
     second = issued[1].token!.id

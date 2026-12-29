@@ -203,7 +203,7 @@ function Join({ service, onIssued }: { service: Service; onIssued: (token: { id:
       <p className="feedback info"><CircleHelp size={18} />{t('Please arrive when called. If you miss your turn, speak to counter staff to rejoin.')}</p>
       {!service.accepting && <p className="feedback warning">{t('This service is not issuing new tokens.')}</p>}
       <label>{t('NIC number')}<input value={nic} onChange={event => setNic(event.target.value)}
-        placeholder="200012345678" autoComplete="off" maxLength={15} inputMode="text" />
+        placeholder="200012345678 or 741922757V" autoComplete="off" maxLength={15} inputMode="text" />
         {nic && !nicValid && <small role="alert">{t('Enter a valid NIC number')}</small>}</label>
       <label>{t('Mobile number')}<input value={mobile} onChange={event => setMobile(event.target.value)}
         placeholder="07X XXX XXXX" autoComplete="tel" maxLength={15} inputMode="tel" />

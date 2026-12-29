@@ -52,6 +52,11 @@ begin
     if nic_value !~ '^([0-9]{12}|[0-9]{9}[VX])$' then
       raise exception 'Enter a valid NIC number';
     end if;
+    if nic_value ~ '^[0-9]{9}[VX]$' then
+      -- Old NIC (9 digits + V/X) converts to the same person's 12-digit NIC,
+      -- so one person cannot hold tokens under both formats.
+      nic_value := '19' || substring(nic_value from 1 for 5) || '0' || substring(nic_value from 6 for 4);
+    end if;
     if mobile_value ~ '^\+94(7[0-9]{8})$' then
       mobile_value := '+94' || substring(mobile_value from 4);
     elsif mobile_value ~ '^94(7[0-9]{8})$' then
