@@ -1,5 +1,5 @@
 create schema if not exists auth;
-create table if not exists auth.users(id uuid primary key);
+create table if not exists auth.users(id uuid primary key, email text, is_anonymous boolean not null default false);
 create role anon;
 create role authenticated;
 create publication supabase_realtime;

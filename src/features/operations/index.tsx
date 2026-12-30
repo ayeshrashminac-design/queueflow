@@ -21,7 +21,7 @@ const actionLabel: Record<Action, string> = {
   issue_digital: 'Get My Token', issue_walkin: 'Issue Walk-in Token', call_next: 'Call Next', start: 'Start Service',
   complete: 'Complete Service', miss: 'Mark as Missed', rejoin: 'Rejoin Token', cancel_walkin: 'Cancel walk-in token',
   cancel_customer: 'Cancel My Token', pause: 'Pause Queue', resume: 'Resume Queue', drain: 'Stop Token Issuance',
-  close: 'Close Counter', configure: 'Save settings', assign_staff: 'Save',
+  close: 'Close Counter', configure: 'Save settings', assign_staff: 'Save', add_staff: 'Add staff',
 }
 interface Confirmation { action: Action; token?: string; detail: string }
 

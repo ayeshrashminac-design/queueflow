@@ -144,5 +144,10 @@ export const additionalSinhala: Record<string, string> = {
   'arrival':'පැමිණීම', 'call':'කැඳවීම', 'check-in':'පැමිණීම තහවුරු කිරීම', 'finish':'සේවාව අවසන් කිරීම', 'miss':'මඟ හැරීම',
   'pause':'තාවකාලිකව නවත්වන්න', 'resume':'නැවත ආරම්භ කරන්න', 'cancel':'අවලංගු කිරීම',
   'regular':'සාමාන්‍ය', 'random':'අහඹු', 'clustered':'පොකුරු', 'variable':'විචල්‍ය', 'very-variable':'ඉතා විචල්‍ය',
+  'Add staff':'කාර්ය මණ්ඩලය එක් කරන්න', 'Staff email':'නිලධාරියාගේ විද්‍යුත් තැපෑල',
+  'Staff member added':'කාර්ය මණ්ඩල සාමාජිකයා එක් කරන ලදී',
+  'Ask the staff member to create an account on the sign-in page first (Create staff account), then enter the email they used here. They will be assigned to the selected service.':'නිලධාරියාට මුලින්ම පිවිසුම් පිටුවෙන් ගිණුමක් සාදන ලෙස කියන්න (Create staff account), ඉන්පසු ඔහු භාවිත කළ විද්‍යුත් තැපෑල මෙහි ඇතුළත් කරන්න. ඔහු තෝරාගත් සේවාවට පත් කරනු ලැබේ.',
+  'Create staff account':'නිලධාරී ගිණුමක් සාදන්න', 'New staff? Create staff account':'නව නිලධාරියෙක්ද? නිලධාරී ගිණුමක් සාදන්න',
+  'Account created. Confirm your email if asked, then give your email to your facility administrator so they can add you as staff. You cannot sign in until they do.':'ගිණුම සාදන ලදී. අවශ්‍ය නම් විද්‍යුත් තැපෑල තහවුරු කරන්න, ඉන්පසු ඔබව කාර්ය මණ්ඩලයට එක් කිරීමට ඔබේ විද්‍යුත් තැපෑල ආයතන පරිපාලකයාට දෙන්න. එතෙක් ඔබට පිවිසිය නොහැක.',
+  'No account found for this email. Ask the staff member to sign up first.':'මෙම විද්‍යුත් තැපෑලට ගිණුමක් හමු නොවීය. නිලධාරියාට මුලින්ම ගිණුමක් සාදන ලෙස කියන්න.',
 }
-

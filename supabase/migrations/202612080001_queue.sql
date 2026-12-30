@@ -219,6 +219,7 @@ declare
   seq bigint;
   position_key bigint;
   active_exists boolean;
+  target_user uuid;
 begin
   if actor_id is null then raise exception 'Sign in required'; end if;
   if p_request is null or p_service is null or p_action is null or p_data is null
@@ -226,7 +227,7 @@ begin
     raise exception 'Invalid request';
   end if;
   if (p_token is not null) <> (p_action in ('start','complete','miss','rejoin','cancel_customer','cancel_walkin'))
-    or (p_action not in ('configure','assign_staff','issue_digital') and p_data<>'{}'::jsonb) then
+    or (p_action not in ('configure','assign_staff','add_staff','issue_digital') and p_data<>'{}'::jsonb) then
     raise exception 'Invalid request';
   end if;
   if p_action='issue_digital' then
@@ -271,7 +272,7 @@ begin
     if not exists (select 1 from public.tokens where id=p_token and service_id=p_service and customer_id=actor_id) then
       raise exception 'Access denied';
     end if;
-  elsif not public.q_member(p_service,p_action in ('configure','assign_staff')) then
+  elsif not public.q_member(p_service,p_action in ('configure','assign_staff','add_staff')) then
     raise exception 'Access denied';
   end if;
 
@@ -412,6 +413,24 @@ begin
       insert into public.staff_assignments(user_id,service_id,enabled)
       values((p_data->>'user_id')::uuid,p_service,(p_data->>'enabled')::boolean)
       on conflict(user_id,service_id) do update set enabled=excluded.enabled;
+    when 'add_staff' then
+      if not coalesce(length(trim(p_data->>'name')) between 1 and 80
+          and (p_data->>'email') ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$',false)
+        then raise exception 'Enter the staff email and display name'; end if;
+      select id into target_user from auth.users
+        where lower(email)=lower(trim(p_data->>'email')) and not coalesce(is_anonymous,false);
+      if target_user is null then
+        raise exception 'No account found for this email. Ask the staff member to sign up first.';
+      end if;
+      if exists(select 1 from public.staff_assignments sa join public.services s on s.id=sa.service_id
+          where sa.user_id=target_user and s.facility_id<>svc.facility_id)
+        or exists(select 1 from public.facility_admins fa
+          where fa.user_id=target_user and fa.facility_id<>svc.facility_id)
+        then raise exception 'This account already belongs to another facility'; end if;
+      insert into public.profiles(user_id,display_name) values(target_user,trim(p_data->>'name'))
+        on conflict(user_id) do update set display_name=excluded.display_name;
+      insert into public.staff_assignments(user_id,service_id,enabled) values(target_user,p_service,true)
+        on conflict(user_id,service_id) do update set enabled=true;
     else raise exception 'Unknown queue operation';
   end case;
 
@@ -424,7 +443,7 @@ begin
   perform public.q_publish(p_service);
   insert into public.queue_events(occurred_at,service_id,token_id,actor,action,previous_status,resulting_status,version,details)
   values(stamp,p_service,tok.id,actor_id,p_action,prev,after_status,svc.version,
-    case when p_action in ('configure','assign_staff') then p_data else '{}'::jsonb end);
+    case when p_action in ('configure','assign_staff','add_staff') then p_data else '{}'::jsonb end);
   result := jsonb_build_object('token',case when tok.id is not null then public.q_object(tok) end,'version',svc.version,
     'ahead',case when tok.status='waiting' then (
       select count(*) from public.tokens where service_id=p_service and status='waiting' and order_key<tok.order_key) end,

@@ -32,11 +32,12 @@ export default function Administrative({ service }: { service: Service }) {
     {tab === 'Reports' && <Reports service={service} />}
     {tab === 'QR codes' && <QrCodes service={service} />}
     {tab === 'Facility Settings' && (live.data ? <Settings service={service} live={live.data} /> : live.isError ? <Failure retry={() => void live.refetch()} /> : <Loading />)}
-    {tab === 'Staff assignments' && (admin.data ? <Panel title={t('Staff assignments')} subtitle={names.facility}>
+    {tab === 'Staff assignments' && (admin.data ? <div className="stack"><AddStaff service={service} />
+      <Panel title={t('Staff assignments')} subtitle={names.facility}>
       {admin.data.staff.length ? <div className="assignment-list">{admin.data.staff.map(item =>
         <StaffAssignment key={item.user_id + item.service_id} record={item} service={service} />)}</div>
         : <Empty title={t('No staff assignments')} />}
-    </Panel> : admin.isError ? <Failure retry={() => void admin.refetch()} /> : <Loading />)}
+      </Panel></div> : admin.isError ? <Failure retry={() => void admin.refetch()} /> : <Loading />)}
     {tab === 'Audit log' && (admin.data ? <Panel title={t('Audit log')} subtitle={names.facility + ' · ' + names.service}>
       <div className="table-scroll" tabIndex={0}><table><thead><tr>
         {['Event', 'Timestamp', 'Token', 'Actor', 'Action', 'Previous state', 'Resulting state', 'Version'].map(title => <th key={title}>{t(title)}</th>)}</tr></thead>
@@ -161,6 +162,33 @@ function StaffAssignment({ record, service }: { record: Assignment; service: Ser
       <option value="true">{t('Enabled')}</option><option value="false">{t('Disabled')}</option></Select></label>
     <Button disabled={!online || mutation.isPending} type="submit">{t('Save')}</Button>
   </form>{error && <Failure message={error} />}</div>
+}
+function AddStaff({ service }: { service: Service }) {
+  const { t } = useTranslation()
+  const mutation = useOperation('operator')
+  const online = useLive(state => state.online)
+  const [error, setError] = useState('')
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    const formEl = event.currentTarget
+    const form = new FormData(formEl)
+    try {
+      await mutation.mutateAsync({ service: service.id, action: 'add_staff', request: crypto.randomUUID(), data: {
+        email: String(form.get('email')).trim(), name: String(form.get('name')).trim(),
+      } })
+      notify(t('Staff member added'))
+      formEl.reset()
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'QueueFlow could not complete this request.') }
+  }
+  return <Panel title={t('Add staff')}>
+    <p className="muted">{t('Ask the staff member to create an account on the sign-in page first (Create staff account), then enter the email they used here. They will be assigned to the selected service.')}</p>
+    <form onSubmit={submit} className="filters">
+      <label>{t('Staff email')}<input name="email" type="email" required maxLength={120} placeholder="name@example.com" /></label>
+      <label>{t('Staff display name')}<input name="name" required maxLength={80} /></label>
+      <Button disabled={!online || mutation.isPending} type="submit">{t('Add staff')}</Button>
+    </form>{error && <Failure message={error} />}
+  </Panel>
 }
 function QrCodes({ service }: { service: Service }) {
   const { t } = useTranslation()

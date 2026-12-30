@@ -15,7 +15,7 @@ type Fields = z.infer<typeof schema>
 
 export default function SignIn() {
   const { t } = useTranslation()
-  const [mode, setMode] = useState<'login' | 'forgot' | 'reset'>('login')
+  const [mode, setMode] = useState<'login' | 'forgot' | 'reset' | 'signup'>('login')
   const [show, setShow] = useState(false)
   const [error, setError] = useState('')
   const [sent, setSent] = useState('')
@@ -54,6 +54,14 @@ export default function SignIn() {
         await auth.signOut()
         setMode('login')
         setSent(t('Password updated. Sign in with your new password.'))
+      } else if (mode === 'signup') {
+        if (fields.password.length < 8) { setError('Use at least 8 characters.'); return }
+        const { data, error } = await auth.signUp({ email: fields.email, password: fields.password,
+          options: { captchaToken, emailRedirectTo: locationOrigin() } })
+        if (error) throw error
+        if (data.session) await auth.signOut()
+        setMode('login')
+        setSent(t('Account created. Confirm your email if asked, then give your email to your facility administrator so they can add you as staff. You cannot sign in until they do.'))
       } else {
         if (!fields.password) { setError('Enter your password.'); return }
         const { error } = await auth.signInWithPassword({ ...fields, options: { captchaToken } })
@@ -65,12 +73,12 @@ export default function SignIn() {
         navigate(typeof from === 'string' && (from.startsWith('/staff') || from === '/admin') ? from : '/staff', { replace: true })
       }
     } catch {
-      setError(mode === 'login' ? 'Sign-in failed. Check your credentials and try again.' : 'This password request could not be completed.')
+      setError(mode === 'login' ? 'Sign-in failed. Check your credentials and try again.' : mode === 'signup' ? 'Account could not be created. Check the email and use a password of at least 8 characters.' : 'This password request could not be completed.')
     } finally { setCaptcha(''); setRevision(value => value + 1) }
   }
   return <div className="auth-page"><div className="auth-card">
     <div className="auth-top"><Brand to="/customer" /><Language /></div>
-    <div className="metric-icon blue"><ShieldCheck size={24} /></div><h1>{t(mode === 'login' ? 'Sign in to QueueFlow' : mode === 'forgot' ? 'Recover access' : 'Choose a new password')}</h1>
+    <div className="metric-icon blue"><ShieldCheck size={24} /></div><h1>{t(mode === 'login' ? 'Sign in to QueueFlow' : mode === 'forgot' ? 'Recover access' : mode === 'signup' ? 'Create staff account' : 'Choose a new password')}</h1>
     <p>{t('Counter staff and facility administrators')}</p>
     <form noValidate onSubmit={handleSubmit(submit)}>
       {mode !== 'reset' && <label>{t('Email')}<input type="email" autoComplete="username" {...register('email')} placeholder="name@facility.org" />{errors.email && <small role="alert">{t('Enter a valid email address.')}</small>}</label>}
@@ -79,9 +87,11 @@ export default function SignIn() {
       {mode !== 'reset' && <Captcha onToken={setCaptcha} revision={revision} />}
       {error && <Failure message={error} />}{sent && <p className="feedback success" role="status">{sent}</p>}
       <Button type="submit" disabled={!online || isSubmitting || (needsCaptcha && !captcha && mode !== 'reset')}>
-        {t(isSubmitting ? 'Loading…' : mode === 'login' ? 'Sign in' : mode === 'forgot' ? 'Send reset link' : 'Save password')}</Button>
+        {t(isSubmitting ? 'Loading…' : mode === 'login' ? 'Sign in' : mode === 'forgot' ? 'Send reset link' : mode === 'signup' ? 'Create staff account' : 'Save password')}</Button>
       <button type="button" className="text-button" onClick={() => { setMode(mode === 'login' ? 'forgot' : 'login'); setError(''); setSent('') }}>
         {t(mode === 'login' ? 'Forgot password?' : 'Return to sign in')}</button>
+      {mode === 'login' && <button type="button" className="text-button" onClick={() => { setMode('signup'); setError(''); setSent('') }}>
+        {t('New staff? Create staff account')}</button>}
     </form>
     <Link className="back-link" to="/customer"><ArrowLeft size={16} />{t('Customer App')}</Link>
   </div></div>

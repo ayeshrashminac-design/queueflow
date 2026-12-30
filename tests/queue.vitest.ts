@@ -14,6 +14,7 @@ const admin = randomUUID()
 const a = randomUUID()
 const b = randomUUID()
 const guest = randomUUID()
+const newStaff = randomUUID()
 const customers = new Set<string>([a, b, guest])
 
 function run<T>(role: 'anon' | 'authenticated', userId: string | null, anonymous: boolean, sql: string, params: unknown[] = []) {
@@ -169,6 +170,18 @@ describe.sequential('secured PostgreSQL queue engine', () => {
     const report = await run<{ issued: number; walkin: number; digital: number }>('authenticated', staff, false,
       'select public.queue_report($1,$2) result', [government, second.day])
     expect(report).toMatchObject({ issued: 2, walkin: 1, digital: 1 })
+  })
+  it('lets the facility admin add staff by email after they sign up', async () => {
+    await expect(op(admin,'add_staff',null,hospital,randomUUID(),
+      { email: 'nobody@example.com', name: 'Nobody' })).rejects.toThrow(/No account found/)
+    await expect(op(staff,'add_staff',null,hospital,randomUUID(),
+      { email: 'new@example.com', name: 'New Staff' })).rejects.toThrow(/Access denied/)
+    await pg.query('insert into auth.users(id,email) values($1,$2)', [newStaff,'New@Example.com'])
+    await op(admin,'add_staff',null,hospital,randomUUID(), { email: 'new@example.com', name: 'New Staff' })
+    const access = await run<{ name: string; services: { id: string }[] }>('authenticated', newStaff, false,
+      'select public.queue_access() result')
+    expect(access.name).toBe('New Staff')
+    expect(access.services.map(s => s.id)).toEqual([hospital])
   })
 })
 
