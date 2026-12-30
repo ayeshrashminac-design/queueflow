@@ -160,4 +160,7 @@ export const additionalSinhala: Record<string, string> = {
   'Browser alerts are on for this device.':'මෙම උපාංගය සඳහා බ්‍රවුසර දැනුම්දීම් සක්‍රියයි.',
   'Browser alerts are blocked. Allow notifications for this site in your browser settings.':'බ්‍රවුසර දැනුම්දීම් අවහිර කර ඇත. බ්‍රවුසර සැකසුම්වලින් මෙම අඩවියට දැනුම්දීම් ලබා දීමට අවසර දෙන්න.',
   'This browser does not support notifications.':'මෙම බ්‍රවුසරය දැනුම්දීම් සඳහා සහය නොදක්වයි.',
+  'Import JSON':'JSON ආයාත කරන්න',
+  'Evaluation data is stored in this browser. Export it as JSON to move it to another device, then import it there.':'ඇගයීම් දත්ත මෙම බ්‍රවුසරයේ ගබඩා වේ. වෙනත් උපාංගයකට ගෙන යාමට JSON ලෙස බාගෙන එහි ආයාත කරන්න.',
+  'Imported {{count}} evaluation(s). Duplicates and invalid records were skipped.':'ඇගයීම් {{count}} ක් ආයාත කරන ලදී. අනුපිටපත් සහ වලංගු නොවන වාර්තා මඟ හරින ලදී.',
 }

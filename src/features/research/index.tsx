@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Activity, ArrowLeft, Download, FlaskConical, Pause, Play, RotateCcw, SkipForward } from 'lucide-react'
+import { Activity, ArrowLeft, Download, FlaskConical, Pause, Play, RotateCcw, SkipForward, Upload } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -219,6 +219,7 @@ function Usability() {
   const [sessions, setSessions] = useState<Session[]>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [imported, setImported] = useState('')
   useEffect(() => { void read('sessions').then(setSessions).catch(() => setError('Browser research storage is unavailable.')) }, [])
   const count = sessions?.length ?? 0
   const completion = count ? sessions!.reduce((sum, item) => sum + item.tasks.filter(Boolean).length, 0) / (count * tasks.length) * 100 : null
@@ -241,12 +242,47 @@ function Usability() {
       formEl.reset()
     } catch { setError('The evaluation could not be saved.') } finally { setBusy(false) }
   }
+  async function importFile(file: File) {
+    setError(''); setImported('')
+    try {
+      const parsed: unknown = JSON.parse(await file.text())
+      const list = Array.isArray(parsed) ? parsed
+        : (parsed as { sessions?: unknown })?.sessions
+      if (!Array.isArray(list)) throw new Error('invalid')
+      const valid = list.filter((item): item is Session => {
+        const s = item as Session
+        return !!s && typeof s.id === 'string' && /^[\w-]{1,40}$/.test(s.id)
+          && typeof s.date === 'string' && Array.isArray(s.tasks) && s.tasks.length === tasks.length
+          && s.tasks.every(v => typeof v === 'boolean')
+          && Array.isArray(s.answers) && s.answers.length === questions.length
+          && s.answers.every(v => Number.isInteger(v) && v >= 1 && v <= 5)
+      }).map(s => ({ ...s, feedback: typeof s.feedback === 'string' ? s.feedback.slice(0, 1000) : '', sus: sus(s.answers) }))
+      const existing = new Set((sessions ?? []).map(s => s.id))
+      const fresh = valid.filter(s => !existing.has(s.id))
+      for (const entry of fresh) await save('sessions', entry)
+      setSessions(previous => [...(previous ?? []), ...fresh])
+      setImported(t('Imported {{count}} evaluation(s). Duplicates and invalid records were skipped.', { count: fresh.length }))
+    } catch { setError('That file is not a QueueFlow usability export.') }
+  }
   return <div className="stack"><Panel title={t('Evaluation summary')} subtitle={t('Targets: 10 participants, 80% task completion and a mean SUS of 70/100.')}>
     {count ? <><dl className="report-grid"><div><dt>{t('Participants')}</dt><dd>{count}</dd></div><div><dt>{t('Task completion')}</dt><dd>{decimal(completion)}%</dd></div>
       <div><dt>{t('Average SUS')}</dt><dd>{decimal(average)} / 100</dd></div></dl>
       <Button variant="secondary" onClick={() => download('queueflow-usability.csv', csv([
         ['Participant ID','Evaluation date',...tasks,...questions,'SUS','Feedback'], ...sessions!.map(s => [s.id,s.date,...s.tasks,...s.answers,s.sus,s.feedback]),
       ]), 'text/csv')}><Download size={16} />{t('Export evaluations')}</Button></> : <p>{t('Evaluation pending.')}</p>}
+    <div className="filters">
+      <Button variant="secondary" disabled={!count} onClick={() => download('queueflow-usability.json',
+        JSON.stringify({ app: 'QueueFlow', kind: 'usability-sessions', exported_at: new Date().toISOString(), sessions }, null, 2),
+        'application/json')}><Download size={16} />{t('Export JSON')}</Button>
+      <label className="button secondary"><Upload size={16} />{t('Import JSON')}
+        <input type="file" accept="application/json,.json" hidden onChange={event => {
+          const file = event.target.files?.[0]
+          if (file) void importFile(file)
+          event.target.value = ''
+        }} /></label>
+    </div>
+    <p className="muted">{t('Evaluation data is stored in this browser. Export it as JSON to move it to another device, then import it there.')}</p>
+    {imported && <p className="feedback success" role="status">{imported}</p>}
     </Panel><Panel title={t('Record usability evaluation')} subtitle={t('Use a participant code and enter the observed task outcomes.')}>
     <form className="admin-form" onSubmit={submit}><div className="form-grid">
       <label>{t('Participant ID')}<input name="id" required maxLength={40} /></label>
