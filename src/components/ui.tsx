@@ -22,8 +22,10 @@ export function Brand({ to = '/', dark = false }: { to?: string; dark?: boolean 
 }
 export function Language() {
   const { t, i18n } = useTranslation()
-  return <button className="button subtle language" aria-label={t('Switch language')} onClick={() => void i18n.changeLanguage(i18n.language === 'si' ? 'en' : 'si')}>
-    <Globe2 size={17} />{i18n.language === 'si' ? <span lang="en">English</span> : <span lang="si">සිංහල</span>}
+  const next = i18n.language === 'en' ? 'si' : i18n.language === 'si' ? 'ta' : 'en'
+  const label = next === 'si' ? <span lang="si">සිංහල</span> : next === 'ta' ? <span lang="ta">தமிழ்</span> : <span lang="en">English</span>
+  return <button className="button subtle language" aria-label={t('Switch language')} onClick={() => void i18n.changeLanguage(next)}>
+    <Globe2 size={17} />{label}
   </button>
 }
 export function Connection({ fresh = true }: { fresh?: boolean }) {

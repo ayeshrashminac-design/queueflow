@@ -13,6 +13,7 @@
   --radius: 15px;
 }
 [lang="si"] { font-family: "Noto Sans Sinhala", "Inter Variable", sans-serif; }
+[lang="ta"] { font-family: "Noto Sans Tamil", "Inter Variable", sans-serif; }
 html, body { max-width: 100%; overflow-x: clip; }
 body { margin: 0; }
 img, svg, video, canvas { max-width: 100%; }

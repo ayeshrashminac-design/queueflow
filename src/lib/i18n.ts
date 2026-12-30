@@ -1,6 +1,7 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import { additionalSinhala } from './si-extra'
+import { tamil } from './ta'
 
 const si: Record<string, string> = {
   'Overview':'දළ විශ්ලේෂණය', 'Live Queue':'සජීවී පෝලිම', 'Queue History':'පෝලිම් ඉතිහාසය', 'Queue Operations':'පෝලිම් මෙහෙයුම්',
@@ -57,8 +58,8 @@ const si: Record<string, string> = {
   'Audit log':'විගණන සටහන', 'Save settings':'සැකසුම් සුරකින්න', 'Save':'සුරකින්න', 'Evaluation pending.':'ඇගයීම තවම සිදු කර නැත.',
 }
 void i18n.use(initReactI18next).init({
-  resources: { en: { translation: {} }, si: { translation: { ...additionalSinhala, ...si } } },
-  lng: localStorage.getItem('queueflow-language') === 'si' ? 'si' : 'en',
+  resources: { en: { translation: {} }, si: { translation: { ...additionalSinhala, ...si } }, ta: { translation: tamil } },
+  lng: ['si','ta'].includes(localStorage.getItem('queueflow-language') ?? '') ? localStorage.getItem('queueflow-language')! : 'en',
   fallbackLng: 'en', keySeparator: false, nsSeparator: false,
   interpolation: { escapeValue: false },
 })
