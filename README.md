@@ -54,5 +54,9 @@ The test suite uses Node’s test runner for deterministic simulation, Vitest an
 - [Deployment and initial account provisioning](docs/deployment.md)
 - [Expo demonstration](docs/expo.md)
 
+## Security notes
+
+Digital tokens require a NIC number (old 9-digit + V/X or new 12-digit) and a mobile number; both are stored only as SHA-256 hashes, with the mobile shown masked, and only one active token is allowed per NIC or mobile per service. Staff and administrator accounts use email/password with a minimum 8-character password policy. New staff sign up on the sign-in page first; a facility administrator then adds their email under Administration → Staff assignments — sign-up alone grants no access. CAPTCHA (Cloudflare Turnstile) support is built in but is only enabled once the project owner supplies Turnstile keys in Supabase Auth and `VITE_TURNSTILE_SITE_KEY`.
+
 Usability evaluation starts pending and uses only submitted participant results. Research records and alerts use browser storage. Optional foreground sound follows the user’s device settings and interaction. Supabase and Vercel hosting require account configuration.
 
