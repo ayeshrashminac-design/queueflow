@@ -153,4 +153,6 @@ export const additionalSinhala: Record<string, string> = {
   'Create a new service':'නව සේවාවක් සාදන්න', 'Create service':'සේවාව සාදන්න',
   'The new service starts closed. After creating it, select it in the service menu, add its staff, print its QR code, then resume it to start issuing tokens.':'නව සේවාව වසා ඇති තත්ත්වයෙන් ආරම්භ වේ. එය සෑදූ පසු සේවා මෙනුවෙන් එය තෝරා, කාර්ය මණ්ඩලය එක් කර, QR කේතය මුද්‍රණය කර, ටෝකන නිකුත් කිරීමට එය නැවත ආරම්භ කරන්න.',
   'Service created. Select it above, add staff, then resume it to open.':'සේවාව සාදන ලදී. ඉහළින් එය තෝරා, කාර්ය මණ්ඩලය එක් කර, විවෘත කිරීමට නැවත ආරම්භ කරන්න.',
+  'Priority':'ප්‍රමුඛතාව', 'Priority (elderly, disabled, pregnant)':'ප්‍රමුඛතාව (වැඩිහිටි, ආබාධිත, ගර්භනී)',
+  'Make priority':'ප්‍රමුඛ කරන්න', 'Remove priority':'ප්‍රමුඛතාව ඉවත් කරන්න',
 }

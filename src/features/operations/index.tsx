@@ -21,7 +21,7 @@ const actionLabel: Record<Action, string> = {
   issue_digital: 'Get My Token', issue_walkin: 'Issue Walk-in Token', call_next: 'Call Next', start: 'Start Service',
   complete: 'Complete Service', miss: 'Mark as Missed', rejoin: 'Rejoin Token', cancel_walkin: 'Cancel walk-in token',
   cancel_customer: 'Cancel My Token', pause: 'Pause Queue', resume: 'Resume Queue', drain: 'Stop Token Issuance',
-  close: 'Close Counter', configure: 'Save settings', assign_staff: 'Save', add_staff: 'Add staff', create_service: 'Create service',
+  close: 'Close Counter', configure: 'Save settings', assign_staff: 'Save', add_staff: 'Add staff', create_service: 'Create service', set_priority: 'Priority',
 }
 interface Confirmation { action: Action; token?: string; detail: string }
 
@@ -65,17 +65,18 @@ function Station({ service, access, view }: { service: Service; access: Access; 
   const [receipt, setReceipt] = useState<Operation | null>(null)
   const [week, setWeek] = useState(false)
   const [failure, setFailure] = useState('')
+  const [priorityWalkin, setPriorityWalkin] = useState(false)
   const pendingRequest = useRef<{ signature: string; id: string } | null>(null)
   const liveData = live.data
   const active = liveData?.active
   const fresh = online && !live.isError && live.dataUpdatedAt >= reconnectedAt && now - live.dataUpdatedAt < 70_000
-  async function run(action: Action, token?: string) {
+  async function run(action: Action, token?: string, data: Record<string, unknown> = {}) {
     if (!fresh || op.isPending) return
     setFailure('')
-    const signature = action + ':' + (token ?? '')
+    const signature = action + ':' + (token ?? '') + ':' + JSON.stringify(data)
     if (pendingRequest.current?.signature !== signature) pendingRequest.current = { signature, id: crypto.randomUUID() }
     try {
-      const response = await op.mutateAsync({ service: service.id, action, token, request: pendingRequest.current.id })
+      const response = await op.mutateAsync({ service: service.id, action, token, data, request: pendingRequest.current.id })
       pendingRequest.current = null
       if (action === 'issue_walkin') setReceipt(response)
       setConfirm(null)
@@ -123,7 +124,7 @@ function Station({ service, access, view }: { service: Service; access: Access; 
         <Button variant="white" disabled={!fresh || op.isPending} onClick={() => void run('complete', active.id)}>{t('Complete Service')}</Button>
       </> : <Button variant="white" disabled={!canCall || op.isPending} onClick={() => void run('call_next')}>{t('Call Next')}<ArrowRight size={16} /></Button>}</div>}
   </div>
-  const issue = <Button disabled={!fresh || !service.accepting || op.isPending} onClick={() => void run('issue_walkin')}><Plus size={18} />{t('Issue Walk-in Token')}</Button>
+  const issue = <Button disabled={!fresh || !service.accepting || op.isPending} onClick={() => void run('issue_walkin', undefined, { priority: priorityWalkin })}><Plus size={18} />{t('Issue Walk-in Token')}</Button>
   return <>
     {!fresh && online && <div className="feedback warning">{t('Reconnecting')} <Button variant="secondary" onClick={() => void live.refetch()}>{t('Retry')}</Button></div>}
     {failure && <Failure message={failure} />}
@@ -148,7 +149,7 @@ function Station({ service, access, view }: { service: Service; access: Access; 
           {liveData.waiting.length ? <div className="waiting-list">
             {liveData.waiting.slice(0, 4).map((token, index) => <div className="waiting-row" key={token.id}>
               <span className={'rank ' + (index === 0 ? 'first' : '')}>{String(index + 1).padStart(2, '0')}</span>
-              <div><strong>{token.label}</strong><small>{t(token.source === 'digital' ? 'Digital' : 'Walk-in')}</small></div>
+              <div><strong>{token.label}</strong>{token.priority && <span className="next-tag"> {t('Priority')}</span>}<small>{t(token.source === 'digital' ? 'Digital' : 'Walk-in')}</small></div>
               {index === 0 ? <span className="next-tag">{t('Up next')}</span> : <time>{time(token.issued_at, service.timezone, i18n.language)}</time>}
             </div>)}</div> : <Empty title={t('No waiting tokens')} />}
           <Link className="button secondary full-list" to="/staff/queue">{t('View queue')}<ChevronRight size={16} /></Link>
@@ -164,12 +165,18 @@ function Station({ service, access, view }: { service: Service; access: Access; 
       </Panel>
     </>}
     {view === 'queue' && <div className="overview-grid"><div className="overview-left">{activeCard}<Panel title={t('Ordered waiting list')} aside={issue}>
-      <TokenTable rows={liveData.waiting} service={service} action={token => token.source === 'walk-in' ?
-        <Button variant="subtle" disabled={!fresh || op.isPending} onClick={() => setConfirm({ action: 'cancel_walkin', token: token.id, detail: 'Release this walk-in customer’s place in the queue.' })}>{t('Cancel')}</Button> : null} />
+      <TokenTable rows={liveData.waiting} service={service} action={token => <>
+        <Button variant="subtle" disabled={!fresh || op.isPending}
+          onClick={() => void run('set_priority', token.id, { priority: !token.priority })}>{t(token.priority ? 'Remove priority' : 'Make priority')}</Button>
+        {token.source === 'walk-in' && <Button variant="subtle" disabled={!fresh || op.isPending} onClick={() => setConfirm({ action: 'cancel_walkin', token: token.id, detail: 'Release this walk-in customer’s place in the queue.' })}>{t('Cancel')}</Button>}</>} />
     </Panel></div><div><Panel title={t('Counter status')}>{settings}</Panel></div></div>}
-    {view === 'walk-in' && <Panel title={t('Walk-in Tokens')} subtitle={t('Walk-in and digital customers share the same queue.')} aside={issue}>
-      <TokenTable rows={liveData.waiting.filter(token => token.source === 'walk-in')} service={service} action={token =>
-        <Button variant="subtle" disabled={!fresh || op.isPending} onClick={() => setConfirm({ action: 'cancel_walkin', token: token.id, detail: 'Release this walk-in customer’s place in the queue.' })}>{t('Cancel')}</Button>} />
+    {view === 'walk-in' && <Panel title={t('Walk-in Tokens')} subtitle={t('Walk-in and digital customers share the same queue.')}
+      aside={<div className="setting-actions"><label className="check-row"><input type="checkbox" checked={priorityWalkin}
+        onChange={event => setPriorityWalkin(event.target.checked)} />{t('Priority (elderly, disabled, pregnant)')}</label>{issue}</div>}>
+      <TokenTable rows={liveData.waiting.filter(token => token.source === 'walk-in')} service={service} action={token => <>
+        <Button variant="subtle" disabled={!fresh || op.isPending}
+          onClick={() => void run('set_priority', token.id, { priority: !token.priority })}>{t(token.priority ? 'Remove priority' : 'Make priority')}</Button>
+        <Button variant="subtle" disabled={!fresh || op.isPending} onClick={() => setConfirm({ action: 'cancel_walkin', token: token.id, detail: 'Release this walk-in customer’s place in the queue.' })}>{t('Cancel')}</Button></>} />
     </Panel>}
     {view === 'missed' && <Missed service={service} fresh={fresh} busy={op.isPending} onRejoin={token =>
       setConfirm({ action: 'rejoin', token, detail: 'Confirm the customer has returned in person. Rejoin them behind up to two waiting customers.' })} />}
@@ -208,7 +215,7 @@ function TokenTable({ rows, service, detail, action }: {
     {detail && <><th>{t('First call')}</th><th>{t('Repeat call')}</th><th>{t('Started')}</th><th>{t('Completed')}</th><th>{t('Rejoins')}</th></>}
     {action && <th>{t('Actions')}</th>}
   </tr></thead><tbody>{rows.map(token => <tr key={token.id}>
-    <td><span className="table-token"><Ticket size={15} />{token.label}</span></td>
+    <td><span className="table-token"><Ticket size={15} />{token.label}</span>{token.priority && <span className="next-tag"> {t('Priority')}</span>}</td>
     <td>{t(token.source === 'digital' ? 'Digital' : 'Walk-in')}</td>
     <td>{time(token.issued_at, service.timezone, i18n.language)}{detail && <small>{token.day}</small>}</td>
     <td><Status value={token.status} /></td>

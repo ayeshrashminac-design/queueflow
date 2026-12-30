@@ -49,6 +49,7 @@ create table public.tokens (
   grace_until timestamptz, started_at timestamptz, completed_at timestamptz,
   rejoined_at timestamptz, rejoin_count int not null default 0 check (rejoin_count in (0,1)),
   nic_hash text, mobile_hash text, mobile_masked text,
+  priority boolean not null default false,
   unique(service_id,day,number), unique(service_id,day,label)
 );
 create unique index tokens_one_active on public.tokens(service_id) where status in ('called','in_service');
@@ -190,7 +191,9 @@ language sql stable security definer set search_path = '' as $$
       'queue',to_jsonb(p)) item
     from public.tokens t join public.public_queue_status p on p.service_id=t.service_id
     cross join lateral (select count(*)::int as ahead from public.tokens w
-      where w.service_id=t.service_id and w.status='waiting' and (w.order_key,w.id)<(t.order_key,t.id)) n
+      where w.service_id=t.service_id and w.status='waiting'
+        and ((w.priority and not t.priority)
+          or (w.priority=t.priority and (w.order_key,w.id)<(t.order_key,t.id)))) n
     where t.customer_id=auth.uid()
     order by priority,t.issued_at desc limit 100
   ) x
@@ -227,8 +230,8 @@ begin
     or jsonb_typeof(p_data)<>'object' or octet_length(p_data::text)>8192 then
     raise exception 'Invalid request';
   end if;
-  if (p_token is not null) <> (p_action in ('start','complete','miss','rejoin','cancel_customer','cancel_walkin'))
-    or (p_action not in ('configure','assign_staff','add_staff','create_service','issue_digital') and p_data<>'{}'::jsonb) then
+  if (p_token is not null) <> (p_action in ('start','complete','miss','rejoin','cancel_customer','cancel_walkin','set_priority'))
+    or (p_action not in ('configure','assign_staff','add_staff','create_service','issue_digital','issue_walkin','set_priority') and p_data<>'{}'::jsonb) then
     raise exception 'Invalid request';
   end if;
   if p_action='issue_digital' then
@@ -302,8 +305,10 @@ begin
         select * into tok from public.tokens where service_id=p_service and customer_id=actor_id
           and status in ('waiting','called','in_service');
         if found then
-          select count(*) into position_key from public.tokens
-          where service_id=p_service and status='waiting' and order_key<tok.order_key;
+          select count(*) into position_key from public.tokens w
+          where w.service_id=p_service and w.status='waiting'
+            and ((w.priority and not tok.priority)
+              or (w.priority=tok.priority and (w.order_key,w.id)<(tok.order_key,tok.id)));
           result := jsonb_build_object('token',public.q_object(tok),'version',svc.version,
             'ahead',case when tok.status='waiting' then position_key end,
             'estimate',case when tok.status='waiting' then public.q_estimate(p_service,position_key::int,stamp) end);
@@ -319,6 +324,8 @@ begin
       ) then
         raise exception 'A token already exists for this NIC or mobile number';
       end if;
+      if p_action='issue_walkin' and p_data ? 'priority' and jsonb_typeof(p_data->'priority')<>'boolean'
+        then raise exception 'Invalid request'; end if;
       if svc.availability<>'open' or not svc.issuing then raise exception 'Token issuance is stopped'; end if;
       insert into public.service_days(service_id,day,last_number) values(p_service,business_day,1)
       on conflict(service_id,day) do update set last_number=public.service_days.last_number+1
@@ -326,17 +333,18 @@ begin
       select coalesce(max(order_key),0)+1 into position_key from public.tokens
         where service_id=p_service and status='waiting';
       insert into public.tokens(service_id,day,number,label,customer_id,source,order_key,issued_at,
-        nic_hash,mobile_hash,mobile_masked)
+        nic_hash,mobile_hash,mobile_masked,priority)
       values(p_service,business_day,seq,svc.prefix||'-'||lpad(seq::text,greatest(3,length(seq::text)),'0'),
         case when p_action='issue_digital' then actor_id end,
         case when p_action='issue_digital' then 'digital' else 'walk-in' end,position_key,stamp,
         case when p_action='issue_digital' then nic_digest end,
         case when p_action='issue_digital' then mobile_digest end,
-        case when p_action='issue_digital' then mobile_display end)
+        case when p_action='issue_digital' then mobile_display end,
+        p_action='issue_walkin' and coalesce((p_data->>'priority')::boolean,false))
       returning * into tok;
     when 'call_next' then
       if svc.availability not in ('open','draining') or active_exists then raise exception 'Counter cannot call next'; end if;
-      select * into tok from public.tokens where service_id=p_service and status='waiting' order by order_key,id limit 1;
+      select * into tok from public.tokens where service_id=p_service and status='waiting' order by priority desc,order_key,id limit 1;
       if not found then raise exception 'No tokens waiting'; end if;
       prev := 'waiting';
       update public.tokens set status='called',called_at=stamp,first_call_at=coalesce(first_call_at,stamp),
@@ -360,7 +368,7 @@ begin
         raise exception 'Token is not eligible to rejoin';
       end if;
       with ordering as (
-        select id,row_number() over(order by order_key,id) n from public.tokens
+        select id,row_number() over(order by priority desc,order_key,id) n from public.tokens
         where service_id=p_service and status='waiting'
       )
       update public.tokens w set order_key=ordering.n*2 from ordering where w.id=ordering.id;
@@ -446,6 +454,10 @@ begin
         'closed',false)
       returning id into new_service;
       perform public.q_publish(new_service);
+    when 'set_priority' then
+      if tok.status is distinct from 'waiting' or jsonb_typeof(p_data->'priority')<>'boolean'
+        then raise exception 'Only a waiting token can change priority'; end if;
+      update public.tokens set priority=(p_data->>'priority')::boolean where id=tok.id returning * into tok;
     else raise exception 'Unknown queue operation';
   end case;
 
@@ -461,9 +473,11 @@ begin
     case when p_action in ('configure','assign_staff','add_staff','create_service') then p_data else '{}'::jsonb end);
   result := jsonb_build_object('token',case when tok.id is not null then public.q_object(tok) end,'service_id',new_service,'version',svc.version,
     'ahead',case when tok.status='waiting' then (
-      select count(*) from public.tokens where service_id=p_service and status='waiting' and order_key<tok.order_key) end,
+      select count(*) from public.tokens w where w.service_id=p_service and w.status='waiting'
+        and ((w.priority and not tok.priority) or (w.priority=tok.priority and (w.order_key,w.id)<(tok.order_key,tok.id)))) end,
     'estimate',case when tok.status='waiting' then public.q_estimate(p_service,(
-      select count(*)::int from public.tokens where service_id=p_service and status='waiting' and order_key<tok.order_key),stamp) end);
+      select count(*)::int from public.tokens w where w.service_id=p_service and w.status='waiting'
+        and ((w.priority and not tok.priority) or (w.priority=tok.priority and (w.order_key,w.id)<(tok.order_key,tok.id)))),stamp) end);
   insert into public.queue_requests(actor,service_id,request_id,payload,result)
     values(actor_id,p_service,p_request,payload,result);
   return result;
@@ -484,7 +498,7 @@ begin
     'missed',(select count(*) from public.queue_events where service_id=p_service and action='miss'
       and occurred_at>=d::timestamp at time zone zone and occurred_at<(d+1)::timestamp at time zone zone),
     'active',(select public.q_object(t) from public.tokens t where t.service_id=p_service and status in ('called','in_service')),
-    'waiting',(select coalesce(jsonb_agg(public.q_object(t) order by order_key,id),'[]') from public.tokens t
+    'waiting',(select coalesce(jsonb_agg(public.q_object(t) order by priority desc,order_key,id),'[]') from public.tokens t
       where t.service_id=p_service and status='waiting'),
     'recent',(select coalesce(jsonb_agg(public.q_object(t) order by t.issued_at desc),'[]') from (
       select * from public.tokens where service_id=p_service order by issued_at desc limit 50

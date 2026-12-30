@@ -195,5 +195,19 @@ describe.sequential('secured PostgreSQL queue engine', () => {
     expect(pharmacy.availability).toBe('closed')
     expect(pharmacy.accepting).toBe(false)
   })
+  it('calls priority tokens before earlier normal tokens', async () => {
+    await pg.query("update public.tokens set status='cancelled' where service_id=$1 and status='waiting'", [bank])
+    await pg.query('insert into public.staff_assignments values($1,$2,true) on conflict do nothing', [staff,bank])
+    const normal = (await op(staff,'issue_walkin',null,bank)).token!
+    const urgent = (await op(staff,'issue_walkin',null,bank,randomUUID(),{ priority: true })).token!
+    expect(urgent.priority).toBe(true)
+    const state = await getStaff(bank)
+    expect(state.waiting.map(token => token.id)).toEqual([urgent.id,normal.id])
+    await op(staff,'set_priority',normal.id,bank,randomUUID(),{ priority: true })
+    expect((await getStaff(bank)).waiting.map(token => token.id)).toEqual([normal.id,urgent.id])
+    await op(staff,'set_priority',normal.id,bank,randomUUID(),{ priority: false })
+    const called = (await op(staff,'call_next',null,bank)).token!
+    expect(called.id).toBe(urgent.id)
+  })
 })
 
