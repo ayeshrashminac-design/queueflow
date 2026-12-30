@@ -60,3 +60,25 @@ Digital tokens require a NIC number (old 9-digit + V/X or new 12-digit) and a mo
 
 Usability evaluation starts pending and uses only submitted participant results. Research records and alerts use browser storage. Optional foreground sound follows the user’s device settings and interaction. Supabase and Vercel hosting require account configuration.
 
+## Project status
+
+QueueFlow is feature-complete for the university demonstration and deployed on Vercel with Supabase as the live backend.
+
+Completed:
+
+- Digital tokens protected by NIC + mobile number (hashed storage, masked mobile, one active token per NIC/mobile per service)
+- Old-format NIC support (9 digits + V/X), normalized to the equivalent 12-digit NIC so both formats count as the same person
+- Priority tokens for elderly, disabled and pregnant customers, issued and toggled by staff
+- English, Sinhala and Tamil interfaces
+- Facility administrator tools: add staff by email, create services, facility settings, QR posters, reports and audit log
+- Customer notifications when the turn is near, while the app is open
+- Responsive layout verified from 320px phones to 1920px displays, with an automated responsive test
+- CI on GitHub Actions (lint, typecheck, tests, demo build) plus unit, simulation and browser tests
+
+Known limitations:
+
+- OTP/SMS verification is not active; it needs a paid SMS gateway account. Until then the NIC is an identifier claim, checked by staff at the counter.
+- CAPTCHA is built in but not enabled; the project owner must supply Cloudflare Turnstile keys.
+- Leaked-password protection needs a Supabase Pro plan; the free plan enforces the 8-character minimum only.
+- Browser notifications work only while the app is open; there is no server push.
+- Usability evaluation results must come from real participants; the research page starts at "Evaluation pending" and no results are pre-filled.
