@@ -14,6 +14,15 @@ function customerId() {
   return id
 }
 
+// Argument names in function-signature order: callers may build the args
+// object in any key order, so never rely on Object.values ordering.
+const argNames: Record<keyof Endpoints, string[]> = {
+  queue_catalog: [], queue_access: [], queue_customer: [], queue_staff: ['p_service'],
+  queue_report: ['p_service', 'p_day'],
+  queue_history: ['p_service', 'p_day', 'p_status', 'p_search', 'p_offset'],
+  queue_admin: ['p_service', 'p_offset'],
+  queue_operate: ['p_service', 'p_action', 'p_request', 'p_token', 'p_data'],
+}
 const casts: Record<keyof Endpoints, string[]> = {
   queue_catalog: [], queue_access: [], queue_customer: [], queue_staff: ['uuid'],
   queue_report: ['uuid', 'date'], queue_history: ['uuid', 'date', 'text', 'text', 'int'],
@@ -27,7 +36,7 @@ export async function demoRpc<K extends keyof Endpoints>(audience: Audience, nam
   const result = await pg.transaction(async (tx) => {
     await tx.query("select set_config('request.jwt.claims',$1,true)", [JSON.stringify({ sub: id, is_anonymous: audience === 'customer' })])
     await tx.exec(id ? 'set local role authenticated' : 'set local role anon')
-    const values = Object.values(args).map((value, i) => casts[name][i] === 'jsonb' ? JSON.stringify(value) : value)
+    const values = argNames[name].map((key, i) => { const value = (args as Record<string, unknown>)[key]; return casts[name][i] === 'jsonb' ? JSON.stringify(value) : value })
     const response = await tx.query<{ response: Endpoints[K]['result'] }>('select public.' + name + '(' + params + ') as response', values)
     return response.rows[0].response
   })

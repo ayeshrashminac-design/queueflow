@@ -233,7 +233,7 @@ function Pager({ page, count, setPage }: { page: number; count: number; setPage:
 function Missed({ service, fresh, busy, onRejoin }: { service: Service; fresh: boolean; busy: boolean; onRejoin: (id: string) => void }) {
   const { t } = useTranslation()
   const [page, setPage] = useState(0)
-  const rows = useQueue('operator', 'queue_history', { p_service: service.id, p_status: 'missed', p_day: null, p_search: null, p_offset: page * 30 })
+  const rows = useQueue('operator', 'queue_history', { p_service: service.id, p_day: null, p_status: 'missed', p_search: null, p_offset: page * 30 })
   return <Panel title={t('Missed Tokens')} subtitle={t('Approve one rejoin after the customer returns to the counter.')}>
     {rows.data ? <><TokenTable rows={rows.data.slice(0, 30)} service={service} action={token => <Button variant="secondary"
       disabled={token.rejoin_count > 0 || service.availability === 'closed' || !fresh || busy} onClick={() => onRejoin(token.id)}>
