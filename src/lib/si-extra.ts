@@ -155,4 +155,9 @@ export const additionalSinhala: Record<string, string> = {
   'Service created. Select it above, add staff, then resume it to open.':'සේවාව සාදන ලදී. ඉහළින් එය තෝරා, කාර්ය මණ්ඩලය එක් කර, විවෘත කිරීමට නැවත ආරම්භ කරන්න.',
   'Priority':'ප්‍රමුඛතාව', 'Priority (elderly, disabled, pregnant)':'ප්‍රමුඛතාව (වැඩිහිටි, ආබාධිත, ගර්භනී)',
   'Make priority':'ප්‍රමුඛ කරන්න', 'Remove priority':'ප්‍රමුඛතාව ඉවත් කරන්න',
+  'Enable browser alerts':'බ්‍රවුසර දැනුම්දීම් සක්‍රිය කරන්න',
+  'Browser alerts tell you when 3 or fewer people are ahead and when your token is called. They work only while QueueFlow is open in this browser — keep the tab open.':'ඉදිරියෙන් සිටින්නේ පුද්ගලයන් 3 ක් හෝ ඊට අඩු වූ විට සහ ඔබේ ටෝකනය කැඳවූ විට බ්‍රවුසර දැනුම්දීම් ඔබට දන්වයි. ඒවා ක්‍රියා කරන්නේ QueueFlow මෙම බ්‍රවුසරයේ විවෘතව ඇති විට පමණි — ටැබය විවෘතව තබන්න.',
+  'Browser alerts are on for this device.':'මෙම උපාංගය සඳහා බ්‍රවුසර දැනුම්දීම් සක්‍රියයි.',
+  'Browser alerts are blocked. Allow notifications for this site in your browser settings.':'බ්‍රවුසර දැනුම්දීම් අවහිර කර ඇත. බ්‍රවුසර සැකසුම්වලින් මෙම අඩවියට දැනුම්දීම් ලබා දීමට අවසර දෙන්න.',
+  'This browser does not support notifications.':'මෙම බ්‍රවුසරය දැනුම්දීම් සඳහා සහය නොදක්වයි.',
 }

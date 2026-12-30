@@ -25,6 +25,12 @@ function loadAlerts(): AlertItem[] {
   try { return JSON.parse(localStorage.getItem('queueflow-notifications') ?? '[]') as AlertItem[] }
   catch { return [] }
 }
+function browserNotify(title: string, body: string) {
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body })
+    navigator.vibrate?.([200, 100, 200])
+  } catch { /* Notification support varies by platform. */ }
+}
 let audio: AudioContext | undefined
 function sound() {
   try {
@@ -75,6 +81,15 @@ export default function Customer({ page }: { page: Page }) {
         key: entry.id + ':rejoined:' + entry.rejoined_at, label: entry.label, message: 'Rejoined',
         counter: current.counter, at: Date.parse(entry.rejoined_at),
       })
+      if (entry.status === 'waiting' && entry.ahead !== null && entry.ahead <= 3) {
+        const nearKey = entry.id + ':near:' + entry.rejoin_count
+        const notified: string[] = JSON.parse(localStorage.getItem('queueflow-notified') ?? '[]') as string[]
+        if (!notified.includes(nearKey)) {
+          localStorage.setItem('queueflow-notified', JSON.stringify([...notified, nearKey].slice(-50)))
+          browserNotify('QueueFlow · ' + entry.label, t('Your turn is approaching. Please get ready.'))
+          if (wantsSound) sound()
+        }
+      }
       if (lastMessage.current[entry.id] === key) continue
       lastMessage.current[entry.id] = key
       if (key === 'Waiting') continue
@@ -89,9 +104,15 @@ export default function Customer({ page }: { page: Page }) {
         localStorage.setItem('queueflow-notifications', JSON.stringify(next))
         setAlerts(next)
         if (wantsSound && additions.some(item => item.message.startsWith('Your turn is now!'))) sound()
+        for (const item of additions) {
+          if (item.message.startsWith('Your turn is now!') || item.message === "You're next."
+            || item.message === 'Your turn is approaching. Please get ready.') {
+            browserNotify('QueueFlow · ' + item.label, t(item.message, { counter: item.counter }))
+          }
+        }
       }
     }
-  }, [catalog.data, customer.data, customer.isError, online, wantsSound])
+  }, [catalog.data, customer.data, customer.isError, online, wantsSound, t])
   return <div className="customer-page"><header className="customer-header"><div><Brand to="/customer" /><div className="customer-header-actions">
     <Language /><Link className="button secondary staff-entry" to="/staff">{t('Staff portal')}</Link></div></div></header>
     <main className="customer-content">
@@ -136,6 +157,7 @@ export default function Customer({ page }: { page: Page }) {
         <label className="check-row"><Volume2 size={19} />{t('Sound alerts')}<input type="checkbox" checked={wantsSound} onChange={event => {
           useSettings.getState().setSound(event.target.checked); if (event.target.checked) void enableSound()
         }} /></label>
+        <BrowserAlerts />
         {!alerts.length ? <Empty title={t('No notifications yet')} /> : <div className="notice-list">{alerts.map(item => <div key={item.key}>
           <Bell size={17} /><div><strong>{item.label} · {t(item.message, { counter: item.counter })}</strong><small>{prettyDate(item.at, undefined, i18n.language)} · {time(item.at, undefined, i18n.language)}</small></div></div>)}</div>}</Panel></>}
       {page === 'help' && <><h1>{t('Help')}</h1><Panel title={t('Using QueueFlow')}><div className="help-list">
@@ -146,6 +168,18 @@ export default function Customer({ page }: { page: Page }) {
         <Install /></div></Panel></>}
     </main>
     <nav className="customer-nav" aria-label={t('Customer navigation')}>{nav.map(item => <NavLink end key={item.to} to={item.to}><item.icon size={21} /><span>{t(item.label)}</span></NavLink>)}</nav>
+  </div>
+}
+function BrowserAlerts() {
+  const { t } = useTranslation()
+  const [permission, setPermission] = useState(() => 'Notification' in window ? Notification.permission : 'unsupported')
+  return <div className="stack">
+    <p className="muted">{t('Browser alerts tell you when 3 or fewer people are ahead and when your token is called. They work only while QueueFlow is open in this browser — keep the tab open.')}</p>
+    {permission === 'granted' ? <p className="feedback success">{t('Browser alerts are on for this device.')}</p>
+      : permission === 'denied' ? <p className="feedback warning">{t('Browser alerts are blocked. Allow notifications for this site in your browser settings.')}</p>
+      : permission === 'unsupported' ? <p className="feedback warning">{t('This browser does not support notifications.')}</p>
+      : <Button variant="secondary" onClick={() => void Notification.requestPermission().then(setPermission)}>
+          <Bell size={16} />{t('Enable browser alerts')}</Button>}
   </div>
 }
 function FacilityCard({ service, services, available }: { service: Service; services: Service[]; available: boolean }) {
