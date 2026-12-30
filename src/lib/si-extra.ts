@@ -150,4 +150,7 @@ export const additionalSinhala: Record<string, string> = {
   'Create staff account':'නිලධාරී ගිණුමක් සාදන්න', 'New staff? Create staff account':'නව නිලධාරියෙක්ද? නිලධාරී ගිණුමක් සාදන්න',
   'Account created. Confirm your email if asked, then give your email to your facility administrator so they can add you as staff. You cannot sign in until they do.':'ගිණුම සාදන ලදී. අවශ්‍ය නම් විද්‍යුත් තැපෑල තහවුරු කරන්න, ඉන්පසු ඔබව කාර්ය මණ්ඩලයට එක් කිරීමට ඔබේ විද්‍යුත් තැපෑල ආයතන පරිපාලකයාට දෙන්න. එතෙක් ඔබට පිවිසිය නොහැක.',
   'No account found for this email. Ask the staff member to sign up first.':'මෙම විද්‍යුත් තැපෑලට ගිණුමක් හමු නොවීය. නිලධාරියාට මුලින්ම ගිණුමක් සාදන ලෙස කියන්න.',
+  'Create a new service':'නව සේවාවක් සාදන්න', 'Create service':'සේවාව සාදන්න',
+  'The new service starts closed. After creating it, select it in the service menu, add its staff, print its QR code, then resume it to start issuing tokens.':'නව සේවාව වසා ඇති තත්ත්වයෙන් ආරම්භ වේ. එය සෑදූ පසු සේවා මෙනුවෙන් එය තෝරා, කාර්ය මණ්ඩලය එක් කර, QR කේතය මුද්‍රණය කර, ටෝකන නිකුත් කිරීමට එය නැවත ආරම්භ කරන්න.',
+  'Service created. Select it above, add staff, then resume it to open.':'සේවාව සාදන ලදී. ඉහළින් එය තෝරා, කාර්ය මණ්ඩලය එක් කර, විවෘත කිරීමට නැවත ආරම්භ කරන්න.',
 }

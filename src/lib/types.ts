@@ -101,9 +101,9 @@ export interface Audit {
 }
 export interface Assignment { user_id: string; service_id: string; service_name: string; display_name: string; enabled: boolean }
 export interface AdminState { staff: Assignment[]; events: Audit[] }
-export interface Operation { token: Token | null; version: number; ahead: number | null; estimate: Estimate | null }
+export interface Operation { token: Token | null; service_id?: string | null; version: number; ahead: number | null; estimate: Estimate | null }
 export type Action = 'issue_digital' | 'issue_walkin' | 'call_next' | 'start' | 'complete' | 'miss' |
-  'rejoin' | 'cancel_customer' | 'cancel_walkin' | 'pause' | 'resume' | 'drain' | 'close' | 'configure' | 'assign_staff' | 'add_staff'
+  'rejoin' | 'cancel_customer' | 'cancel_walkin' | 'pause' | 'resume' | 'drain' | 'close' | 'configure' | 'assign_staff' | 'add_staff' | 'create_service'
 export type Audience = 'public' | 'customer' | 'operator'
 export interface Endpoints {
   queue_catalog: { args: Record<string, never>; result: Service[] }

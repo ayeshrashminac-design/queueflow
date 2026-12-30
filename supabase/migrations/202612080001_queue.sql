@@ -220,6 +220,7 @@ declare
   position_key bigint;
   active_exists boolean;
   target_user uuid;
+  new_service uuid;
 begin
   if actor_id is null then raise exception 'Sign in required'; end if;
   if p_request is null or p_service is null or p_action is null or p_data is null
@@ -227,7 +228,7 @@ begin
     raise exception 'Invalid request';
   end if;
   if (p_token is not null) <> (p_action in ('start','complete','miss','rejoin','cancel_customer','cancel_walkin'))
-    or (p_action not in ('configure','assign_staff','add_staff','issue_digital') and p_data<>'{}'::jsonb) then
+    or (p_action not in ('configure','assign_staff','add_staff','create_service','issue_digital') and p_data<>'{}'::jsonb) then
     raise exception 'Invalid request';
   end if;
   if p_action='issue_digital' then
@@ -272,7 +273,7 @@ begin
     if not exists (select 1 from public.tokens where id=p_token and service_id=p_service and customer_id=actor_id) then
       raise exception 'Access denied';
     end if;
-  elsif not public.q_member(p_service,p_action in ('configure','assign_staff','add_staff')) then
+  elsif not public.q_member(p_service,p_action in ('configure','assign_staff','add_staff','create_service')) then
     raise exception 'Access denied';
   end if;
 
@@ -431,6 +432,20 @@ begin
         on conflict(user_id) do update set display_name=excluded.display_name;
       insert into public.staff_assignments(user_id,service_id,enabled) values(target_user,p_service,true)
         on conflict(user_id,service_id) do update set enabled=true;
+    when 'create_service' then
+      if not coalesce(length(trim(p_data->>'name')) between 1 and 80
+          and length(trim(p_data->>'name_si')) between 1 and 80
+          and length(trim(p_data->>'counter')) between 1 and 50
+          and (p_data->>'prefix') ~ '^[A-Z]{1,4}$',false)
+        then raise exception 'Invalid service settings'; end if;
+      insert into public.services(facility_id,slug,name,name_si,prefix,counter,availability,issuing)
+      values(svc.facility_id,
+        trim(both '-' from left(regexp_replace(lower(trim(p_data->>'name')),'[^a-z0-9]+','-','g'),40))
+          || '-' || substr(md5(gen_random_uuid()::text),1,6),
+        trim(p_data->>'name'),trim(p_data->>'name_si'),p_data->>'prefix',trim(p_data->>'counter'),
+        'closed',false)
+      returning id into new_service;
+      perform public.q_publish(new_service);
     else raise exception 'Unknown queue operation';
   end case;
 
@@ -443,8 +458,8 @@ begin
   perform public.q_publish(p_service);
   insert into public.queue_events(occurred_at,service_id,token_id,actor,action,previous_status,resulting_status,version,details)
   values(stamp,p_service,tok.id,actor_id,p_action,prev,after_status,svc.version,
-    case when p_action in ('configure','assign_staff','add_staff') then p_data else '{}'::jsonb end);
-  result := jsonb_build_object('token',case when tok.id is not null then public.q_object(tok) end,'version',svc.version,
+    case when p_action in ('configure','assign_staff','add_staff','create_service') then p_data else '{}'::jsonb end);
+  result := jsonb_build_object('token',case when tok.id is not null then public.q_object(tok) end,'service_id',new_service,'version',svc.version,
     'ahead',case when tok.status='waiting' then (
       select count(*) from public.tokens where service_id=p_service and status='waiting' and order_key<tok.order_key) end,
     'estimate',case when tok.status='waiting' then public.q_estimate(p_service,(

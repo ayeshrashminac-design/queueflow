@@ -31,7 +31,7 @@ export default function Administrative({ service }: { service: Service }) {
       aria-pressed={tab === item} className={tab === item ? 'selected' : ''} onClick={() => { setTab(item); setPage(0) }}>{t(item)}</button>)}</div>
     {tab === 'Reports' && <Reports service={service} />}
     {tab === 'QR codes' && <QrCodes service={service} />}
-    {tab === 'Facility Settings' && (live.data ? <Settings service={service} live={live.data} /> : live.isError ? <Failure retry={() => void live.refetch()} /> : <Loading />)}
+    {tab === 'Facility Settings' && (live.data ? <div className="stack"><Settings service={service} live={live.data} /><CreateService service={service} /></div> : live.isError ? <Failure retry={() => void live.refetch()} /> : <Loading />)}
     {tab === 'Staff assignments' && (admin.data ? <div className="stack"><AddStaff service={service} />
       <Panel title={t('Staff assignments')} subtitle={names.facility}>
       {admin.data.staff.length ? <div className="assignment-list">{admin.data.staff.map(item =>
@@ -188,6 +188,36 @@ function AddStaff({ service }: { service: Service }) {
       <label>{t('Staff display name')}<input name="name" required maxLength={80} /></label>
       <Button disabled={!online || mutation.isPending} type="submit">{t('Add staff')}</Button>
     </form>{error && <Failure message={error} />}
+  </Panel>
+}
+function CreateService({ service }: { service: Service }) {
+  const { t } = useTranslation()
+  const mutation = useOperation('operator')
+  const online = useLive(state => state.online)
+  const [error, setError] = useState('')
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    const formEl = event.currentTarget
+    const form = new FormData(formEl)
+    try {
+      await mutation.mutateAsync({ service: service.id, action: 'create_service', request: crypto.randomUUID(), data: {
+        name: String(form.get('name')).trim(), name_si: String(form.get('name_si')).trim(),
+        counter: String(form.get('counter')).trim(), prefix: String(form.get('prefix')).trim().toUpperCase(),
+      } })
+      notify(t('Service created. Select it above, add staff, then resume it to open.'))
+      formEl.reset()
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'QueueFlow could not complete this request.') }
+  }
+  return <Panel title={t('Create a new service')}>
+    <p className="muted">{t('The new service starts closed. After creating it, select it in the service menu, add its staff, print its QR code, then resume it to start issuing tokens.')}</p>
+    <form onSubmit={submit} className="admin-form"><div className="form-grid">
+      <label>{t('English service name')}<input name="name" required maxLength={80} /></label>
+      <label>{t('Sinhala service name')}<input name="name_si" required maxLength={80} /></label>
+      <label>{t('Counter label')}<input name="counter" required maxLength={50} placeholder="Counter 04" /></label>
+      <label>{t('Token prefix')}<input name="prefix" required maxLength={4} pattern="[A-Za-z]{1,4}" placeholder="D" /></label>
+    </div>{error && <Failure message={error} />}
+    <Button disabled={!online || mutation.isPending} type="submit">{t('Create service')}</Button></form>
   </Panel>
 }
 function QrCodes({ service }: { service: Service }) {

@@ -183,5 +183,17 @@ describe.sequential('secured PostgreSQL queue engine', () => {
     expect(access.name).toBe('New Staff')
     expect(access.services.map(s => s.id)).toEqual([hospital])
   })
+  it('lets the facility admin create a new closed service', async () => {
+    await expect(op(staff,'create_service',null,hospital,randomUUID(),
+      { name: 'Pharmacy', name_si: 'ඖෂධාගාරය', counter: 'Counter 04', prefix: 'P' })).rejects.toThrow(/Access denied/)
+    const created = await op(admin,'create_service',null,hospital,randomUUID(),
+      { name: 'Pharmacy', name_si: 'ඖෂධාගාරය', counter: 'Counter 04', prefix: 'P' })
+    expect(created.service_id).toBeTruthy()
+    const rows = await run<Service[]>('anon',null,false,'select public.queue_catalog() result')
+    const pharmacy = rows.find(s => s.id === created.service_id)!
+    expect(pharmacy.name).toBe('Pharmacy')
+    expect(pharmacy.availability).toBe('closed')
+    expect(pharmacy.accepting).toBe(false)
+  })
 })
 
